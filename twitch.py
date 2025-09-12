@@ -662,8 +662,10 @@ class Twitch:
                 sorted_campaigns: list[DropsCampaign] = self.inventory
                 if not priority_only:
                     if priority_mode is PriorityMode.ENDING_SOONEST:
+                        # Sort by campaign end time (closest ending campaign first)
                         sorted_campaigns.sort(key=lambda c: c.ends_at)
                     elif priority_mode is PriorityMode.LOW_AVBL_FIRST:
+                        # Sort by lowest availability (time left per required minute)
                         sorted_campaigns.sort(key=lambda c: c.availability)
                     else:
                         # Only apply priority list sorting if not in ending soonest or low availability mode
@@ -962,7 +964,7 @@ class Twitch:
     async def _maintenance_task(self) -> None:
         now = datetime.now(timezone.utc)
         next_period = now + timedelta(minutes=30)
-        next_light_check = now + timedelta(minutes=10)
+        next_light_check = now + timedelta(minutes=5)
         logger.log(CALL, f"Maintenance task started: period ends at {next_period.astimezone().strftime('%X')}, first light check at {next_light_check.astimezone().strftime('%X')}")
         
         while True:
@@ -1013,7 +1015,7 @@ class Twitch:
                     self.change_state(State.INVENTORY_FETCH)
                     break
                 # Schedule next light check
-                next_light_check = now + timedelta(minutes=10)
+                next_light_check = now + timedelta(minutes=5)
                 logger.log(CALL, f"Next light check scheduled for: {next_light_check.astimezone().strftime('%X')}")
             elif next_trigger != next_period:
                 # Time trigger - cleanup
