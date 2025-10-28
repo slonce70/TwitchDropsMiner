@@ -460,6 +460,7 @@ class DropsCampaign:
                     and (
                         ignore_channel_status
                         or channel.game is not None and channel.game == self.game
+                        or self.has_badge_or_emote
                     )
                 )
             )

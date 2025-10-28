@@ -1035,11 +1035,13 @@ class Twitch:
         # exit early if stream is offline or drops aren't enabled
         if not channel.online or not channel.drops_enabled:
             return False
-        # check if we can progress any campaign for the played game
-        if channel.game is None or channel.game not in self.wanted_games:
-            return False
+        # check if we can progress any campaign for the played game or a badge/emote
+        channel_game_valid: bool = channel.game is not None and channel.game in self.wanted_games
         for campaign in self.inventory:
-            if campaign.can_earn(channel):
+            if (
+                campaign.can_earn(channel)
+                and (channel_game_valid or campaign.has_badge_or_emote)
+            ):
                 return True
         return False
 
@@ -1683,29 +1685,29 @@ class Twitch:
                 task.cancel()
             raise
         # for all channels with an active stream, check the available drops as well
-        # acl_available_drops_map: dict[int, list[JsonType]] = {}
-        # available_gql_ops: list[GQLOperation] = [
-        #     GQL_OPERATIONS["AvailableDrops"].with_variables({"channelID": str(channel_id)})
-        #     for channel_id, channel_data in acl_streams_map.items()
-        #     if channel_data["stream"] is not None  # only do this for ONLINE channels
-        # ]
-        # available_gql_tasks: list[asyncio.Task[list[JsonType]]] = [
-        #     asyncio.create_task(self.gql_request(available_gql_chunk))
-        #     for available_gql_chunk in chunk(available_gql_ops, 20)
-        # ]
-        # try:
-        #     for coro in asyncio.as_completed(available_gql_tasks):
-        #         response_list = await coro
-        #         for response_json in response_list:
-        #             available_info: JsonType = response_json["data"]["channel"]
-        #             acl_available_drops_map[int(available_info["id"])] = (
-        #                 available_info["viewerDropCampaigns"] or []
-        #             )
-        # except Exception:
-        #     # asyncio.as_completed doesn't cancel tasks on errors
-        #     for task in available_gql_tasks:
-        #         task.cancel()
-        #     raise
+        acl_available_drops_map: dict[int, list[JsonType]] = {}
+        available_gql_ops: list[GQLOperation] = [
+            GQL_OPERATIONS["AvailableDrops"].with_variables({"channelID": str(channel_id)})
+            for channel_id, channel_data in acl_streams_map.items()
+            if channel_data["stream"] is not None  # only do this for ONLINE channels
+        ]
+        available_gql_tasks: list[asyncio.Task[list[JsonType]]] = [
+            asyncio.create_task(self.gql_request(available_gql_chunk))
+            for available_gql_chunk in chunk(available_gql_ops, 20)
+        ]
+        try:
+            for coro in asyncio.as_completed(available_gql_tasks):
+                response_list = await coro
+                for response_json in response_list:
+                    available_info: JsonType = response_json["data"]["channel"]
+                    acl_available_drops_map[int(available_info["id"])] = (
+                        available_info["viewerDropCampaigns"] or []
+                    )
+        except Exception:
+            # asyncio.as_completed doesn't cancel tasks on errors
+            for task in available_gql_tasks:
+                task.cancel()
+            raise
         for channel in channels:
             channel_id = channel.id
             if channel_id not in acl_streams_map:
@@ -1713,6 +1715,5 @@ class Twitch:
             channel_data = acl_streams_map[channel_id]
             if channel_data["stream"] is None:
                 continue
-            # available_drops: list[JsonType] = acl_available_drops_map[channel_id]
-            # channel.external_update(channel_data, available_drops)
-            channel.external_update(channel_data, [])
+            available_drops: list[JsonType] = acl_available_drops_map[channel_id]
+            channel.external_update(channel_data, available_drops)
