@@ -1811,8 +1811,11 @@ class SettingsPanel:
             if not autostart_file.exists():
                 return False
             with autostart_file.open('r', encoding="utf8") as file:
-                # TODO: Consider deleting the old file to avoid autostart errors
-                return self._get_self_path() not in file.read()
+                if self._get_self_path() in file.read():
+                    return True
+            # Old file, or file with wrong path - delete it to avoid errors
+            autostart_file.unlink(missing_ok=True)
+            return False
 
     def update_autostart(self) -> None:
         enabled = bool(self._vars["autostart"].get())
