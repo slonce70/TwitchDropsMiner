@@ -249,9 +249,21 @@ def json_load(path: Path, defaults: _JSON_T, *, merge: bool = True) -> _JSON_T:
     return cast(_JSON_T, combined)
 
 
+def set_secure_permissions(path: Path) -> None:
+    """
+    Sets file permissions to 600 (read/write by owner only) on POSIX systems.
+    """
+    if os.name == "posix":
+        try:
+            path.chmod(0o600)
+        except OSError:
+            logger.warning(f"Failed to set secure permissions on {path}")
+
+
 def json_save(path: Path, contents: Mapping[Any, Any], *, sort: bool = False) -> None:
     with open(path, 'w', encoding="utf8") as file:
         json.dump(contents, file, default=_serialize, sort_keys=sort, indent=4)
+    set_secure_permissions(path)
 
 
 def webopen(url: URL | str):

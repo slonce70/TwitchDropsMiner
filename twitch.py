@@ -39,6 +39,7 @@ from utils import (
     RateLimiter,
     AwaitableValue,
     ExponentialBackoff,
+    set_secure_permissions,
 )
 from constants import (
     CALL,
@@ -461,6 +462,7 @@ class Twitch:
         cookie_jar = aiohttp.CookieJar()
         try:
             if COOKIES_PATH.exists():
+                set_secure_permissions(COOKIES_PATH)
                 cookie_jar.load(COOKIES_PATH)
         except Exception:
             # if loading in the cookies file ends up in an error, just ignore it
@@ -507,6 +509,7 @@ class Twitch:
                 if not cookie:
                     del cookie_jar._cookies[cookie_key]
             cookie_jar.save(COOKIES_PATH)
+            set_secure_permissions(COOKIES_PATH)
             await self._session.close()
             self._session = None
         self._drops.clear()
@@ -588,6 +591,7 @@ class Twitch:
             with open(DUMP_PATH, 'w', encoding="utf8"):
                 # replace the existing file with an empty one
                 pass
+            set_secure_permissions(DUMP_PATH)
         while True:
             try:
                 await self._run()

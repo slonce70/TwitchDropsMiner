@@ -26,7 +26,7 @@ if __name__ == "__main__":
     from settings import Settings
     from version import __version__
     from exceptions import CaptchaRequired
-    from utils import lock_file, resource_path, set_root_icon
+    from utils import lock_file, resource_path, set_root_icon, set_secure_permissions
     from constants import LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, LOG_PATH, LOCK_PATH
 
     if TYPE_CHECKING:
@@ -146,6 +146,7 @@ if __name__ == "__main__":
         logger.setLevel(settings.logging_level)
         if settings.log:
             handler = logging.FileHandler(LOG_PATH)
+            set_secure_permissions(LOG_PATH)
             handler.setFormatter(FILE_FORMATTER)
             logger.addHandler(handler)
         logging.getLogger("TwitchDrops.gql").setLevel(settings.debug_gql)
