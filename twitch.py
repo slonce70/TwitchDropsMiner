@@ -1032,15 +1032,25 @@ class Twitch:
         """
         if not self.wanted_games:
             return False
-        # exit early if stream is offline or drops aren't enabled
-        if not channel.online or not channel.drops_enabled:
+        # exit early if stream is offline
+        if not channel.online:
             return False
         # check if we can progress any campaign for the played game or a badge/emote
-        channel_game_valid: bool = channel.game is not None and channel.game in self.wanted_games
+        channel_game_valid: bool = (
+            channel.game is not None
+            and channel.drops_enabled
+            and channel.game in self.wanted_games
+        )
         for campaign in self.inventory:
             if (
-                campaign.can_earn(channel)
-                and (channel_game_valid or campaign.has_badge_or_emote)
+                campaign.can_earn(channel)  # let the campaign do the "special games" check
+                and (
+                    # limit watching to the games the user wants
+                    channel_game_valid
+                    # let the campaign ignore all channel-related checks
+                    or campaign.game.is_special_events()
+                    or campaign.has_badge_or_emote
+                )
             ):
                 return True
         return False
@@ -1501,7 +1511,7 @@ class Twitch:
                             drop_data["self"]["dropInstanceID"] = "..."
                 json.dump(dump_data, file, indent=4, sort_keys=True)
                 file.write("\n\n")  # add 2x new line spacer
-                json.dump(claimed_benefits, file, indent=4, sort_keys=True, default=str)
+                json.dump(inventory["gameEventDrops"], file, indent=4, sort_keys=True, default=str)
 
         # use the merged data to create campaign objects
         campaigns: list[DropsCampaign] = [
@@ -1660,7 +1670,7 @@ class Twitch:
     async def bulk_check_online(self, channels: abc.Iterable[Channel]):
         """
         Utilize batch GQL requests to check ONLINE status for a lot of channels at once.
-        Also handles the drops_enabled check.
+        Also handles the drops_enabled check (if enabled).
         """
         acl_streams_map: dict[int, JsonType] = {}
         stream_gql_ops: list[GQLOperation] = [channel.stream_gql for channel in channels]
@@ -1715,5 +1725,5 @@ class Twitch:
             channel_data = acl_streams_map[channel_id]
             if channel_data["stream"] is None:
                 continue
-            available_drops: list[JsonType] = acl_available_drops_map[channel_id]
+            available_drops: list[JsonType] = acl_available_drops_map.get(channel_id, [])
             channel.external_update(channel_data, available_drops)
