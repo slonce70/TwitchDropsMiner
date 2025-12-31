@@ -310,6 +310,10 @@ class Channel:
         return any(
             (
                 (campaign := self._twitch._campaigns.get(campaign_data["id"])) is not None
+                and (
+                    self._twitch.settings.enable_badges_emotes
+                    or not campaign.has_badge_or_emote
+                )
                 and campaign.can_earn(self, ignore_channel_status=True)
             )
             for campaign_data in available_drops

@@ -1049,7 +1049,10 @@ class Twitch:
                     channel_game_valid
                     # let the campaign ignore all channel-related checks
                     or campaign.game.is_special_events()
-                    or campaign.has_badge_or_emote
+                    or (
+                        self.settings.enable_badges_emotes
+                        and campaign.has_badge_or_emote
+                    )
                 )
             ):
                 return True
@@ -1696,28 +1699,29 @@ class Twitch:
             raise
         # for all channels with an active stream, check the available drops as well
         acl_available_drops_map: dict[int, list[JsonType]] = {}
-        available_gql_ops: list[GQLOperation] = [
-            GQL_OPERATIONS["AvailableDrops"].with_variables({"channelID": str(channel_id)})
-            for channel_id, channel_data in acl_streams_map.items()
-            if channel_data["stream"] is not None  # only do this for ONLINE channels
-        ]
-        available_gql_tasks: list[asyncio.Task[list[JsonType]]] = [
-            asyncio.create_task(self.gql_request(available_gql_chunk))
-            for available_gql_chunk in chunk(available_gql_ops, 20)
-        ]
-        try:
-            for coro in asyncio.as_completed(available_gql_tasks):
-                response_list = await coro
-                for response_json in response_list:
-                    available_info: JsonType = response_json["data"]["channel"]
-                    acl_available_drops_map[int(available_info["id"])] = (
-                        available_info["viewerDropCampaigns"] or []
-                    )
-        except Exception:
-            # asyncio.as_completed doesn't cancel tasks on errors
-            for task in available_gql_tasks:
-                task.cancel()
-            raise
+        if self.settings.available_drops_check:
+            available_gql_ops: list[GQLOperation] = [
+                GQL_OPERATIONS["AvailableDrops"].with_variables({"channelID": str(channel_id)})
+                for channel_id, channel_data in acl_streams_map.items()
+                if channel_data["stream"] is not None  # only do this for ONLINE channels
+            ]
+            available_gql_tasks: list[asyncio.Task[list[JsonType]]] = [
+                asyncio.create_task(self.gql_request(available_gql_chunk))
+                for available_gql_chunk in chunk(available_gql_ops, 20)
+            ]
+            try:
+                for coro in asyncio.as_completed(available_gql_tasks):
+                    response_list = await coro
+                    for response_json in response_list:
+                        available_info: JsonType = response_json["data"]["channel"]
+                        acl_available_drops_map[int(available_info["id"])] = (
+                            available_info["viewerDropCampaigns"] or []
+                        )
+            except Exception:
+                # asyncio.as_completed doesn't cancel tasks on errors
+                for task in available_gql_tasks:
+                    task.cancel()
+                raise
         for channel in channels:
             channel_id = channel.id
             if channel_id not in acl_streams_map:

@@ -462,7 +462,10 @@ class DropsCampaign:
                         ignore_channel_status
                         or channel.game is not None and channel.game == self.game
                         or self.game.is_special_events()
-                        or self.has_badge_or_emote
+                        or (
+                            self._twitch.settings.enable_badges_emotes
+                            and self.has_badge_or_emote
+                        )
                     )
                 )
             )
